@@ -1,0 +1,17 @@
+FLASHSHOP - INSTALLATION HORS LIGNE
+
+Fichier d'installation : FlashSHOP Setup 0.1.0.exe
+Systeme requis : Windows 10 ou 11, 64 bits.
+
+Ce dossier contient l'installateur complet. Le client n'a pas besoin
+d'installer Node.js, npm, une base de donnees ou d'autres composants.
+Une connexion Internet n'est pas necessaire pour installer ou lancer
+l'application.
+
+Installation :
+1. Double-cliquer sur "FlashSHOP Setup 0.1.0.exe".
+2. Choisir le dossier d'installation si demande.
+3. Terminer l'installation, puis lancer FlashSHOP depuis le raccourci.
+
+L'installateur n'etant pas signe numeriquement, Windows peut afficher
+un avertissement d'editeur non reconnu.

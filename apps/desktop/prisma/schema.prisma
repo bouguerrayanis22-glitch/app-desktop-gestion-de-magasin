@@ -1,0 +1,553 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Employee {
+  id             Int               @id @default(autoincrement())
+  firstName      String            @map("first_name")
+  lastName       String            @map("last_name")
+  phone          String?
+  address        String?
+  position       String?
+  hireDate       DateTime          @map("hire_date")
+  baseSalary     Decimal           @default(0) @map("base_salary")
+  commissionRate Decimal           @default(0) @map("commission_rate")
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  deletedAt      DateTime?         @map("deleted_at")
+  user           User?
+  attendance     Attendance[]
+  advances       EmployeeAdvance[]
+  salaryPayments SalaryPayment[]
+
+  @@index([lastName, firstName])
+  @@map("employees")
+}
+
+model User {
+  id                      Int               @id @default(autoincrement())
+  username                String            @unique
+  passwordHash            String            @map("password_hash")
+  role                    String            @default("CASHIER")
+  employeeId              Int?              @unique @map("employee_id")
+  active                  Boolean           @default(true)
+  lastLoginAt             DateTime?         @map("last_login_at")
+  createdAt               DateTime          @default(now()) @map("created_at")
+  updatedAt               DateTime          @updatedAt @map("updated_at")
+  deletedAt               DateTime?         @map("deleted_at")
+  employee                Employee?         @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  auditLogs               AuditLog[]
+  purchases               Purchase[]
+  stockMovements          StockMovement[]
+  supplierPayments        SupplierPayment[]
+  sales                   Sale[]
+  salePayments            SalePayment[]
+  returns                 Return[]
+  cashClosings            CashClosing[]
+  createdEmployeeAdvances EmployeeAdvance[] @relation("EmployeeAdvanceCreator")
+  createdSalaryPayments   SalaryPayment[]   @relation("SalaryPaymentCreator")
+  expenses                Expense[]
+  inventorySessions       InventorySession[] @relation("InventorySessionCreator")
+  parkedSales             ParkedSale[]
+  cashOpenings            CashOpening[]
+  priceHistories          PriceHistory[]
+
+  @@map("users")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  action    String
+  entity    String
+  entityId  Int?     @map("entity_id")
+  details   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model Category {
+  id             Int       @id @default(autoincrement())
+  name           String
+  normalizedName String    @unique @map("normalized_name")
+  active         Boolean   @default(true)
+  products       Product[]
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("categories")
+}
+
+model Brand {
+  id             Int       @id @default(autoincrement())
+  name           String
+  normalizedName String    @unique @map("normalized_name")
+  active         Boolean   @default(true)
+  products       Product[]
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("brands")
+}
+
+model Product {
+  id          Int              @id @default(autoincrement())
+  name        String
+  description String?
+  searchKey   String           @map("search_key")
+  categoryId  Int              @map("category_id")
+  brandId     Int?             @map("brand_id")
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  deletedAt   DateTime?        @map("deleted_at")
+  category    Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand       Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  variants    ProductVariant[]
+
+  @@index([searchKey])
+  @@index([categoryId, active])
+  @@index([brandId, active])
+  @@map("products")
+}
+
+model ProductVariant {
+  id            Int             @id @default(autoincrement())
+  productId     Int             @map("product_id")
+  size          String
+  color         String
+  barcode       String?         @unique
+  sku           String          @unique
+  searchKey     String          @map("search_key")
+  costPrice     Decimal         @default(0) @map("cost_price")
+  salePrice     Decimal         @map("sale_price")
+  stockQty      Int             @default(0) @map("stock_qty")
+  minStock      Int             @default(0) @map("min_stock")
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  product       Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  movements     StockMovement[]
+  purchaseItems PurchaseItem[]
+  saleItems     SaleItem[]
+  inventoryLines InventoryLine[]
+  priceHistories PriceHistory[]
+
+  @@unique([productId, size, color])
+  @@index([productId, active])
+  @@index([searchKey])
+  @@index([stockQty, minStock])
+  @@map("product_variants")
+}
+
+model PriceHistory {
+  id          Int      @id @default(autoincrement())
+  variantId   Int      @map("variant_id")
+  userId      Int      @map("user_id")
+  oldCost     Decimal  @map("old_cost")
+  newCost     Decimal  @map("new_cost")
+  oldSale     Decimal  @map("old_sale")
+  newSale     Decimal  @map("new_sale")
+  createdAt   DateTime @default(now()) @map("created_at")
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([variantId, createdAt])
+  @@map("price_histories")
+}
+
+model Supplier {
+  id             Int               @id @default(autoincrement())
+  name           String
+  normalizedName String            @unique @map("normalized_name")
+  phone          String?
+  address        String?
+  balance        Decimal           @default(0)
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  purchases      Purchase[]
+  payments       SupplierPayment[]
+
+  @@index([name])
+  @@map("suppliers")
+}
+
+model Purchase {
+  id                 Int               @id @default(autoincrement())
+  supplierId         Int               @map("supplier_id")
+  userId             Int               @map("user_id")
+  invoiceNo          String?           @map("invoice_no")
+  subtotal           Decimal
+  discount           Decimal           @default(0)
+  total              Decimal
+  paidAmount         Decimal           @map("paid_amount")
+  dueAmount          Decimal           @map("due_amount")
+  status             String            @default("RECEIVED")
+  notes              String?
+  cancelledAt        DateTime?         @map("cancelled_at")
+  cancellationReason String?           @map("cancellation_reason")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  supplier           Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  user               User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items              PurchaseItem[]
+  payments           SupplierPayment[]
+  purchaseDate       String?  @map("purchase_date")
+  photoPath          String?  @map("photo_path")
+
+  @@index([createdAt])
+  @@index([supplierId, createdAt])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id            Int            @id @default(autoincrement())
+  purchaseId    Int            @map("purchase_id")
+  variantId     Int            @map("variant_id")
+  quantity      Int
+  unitCost      Decimal        @map("unit_cost")
+  lineTotal     Decimal        @map("line_total")
+  discountShare Decimal        @default(0) @map("discount_share")
+  netLineTotal  Decimal        @default(0) @map("net_line_total")
+  purchase      Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@index([variantId])
+  @@map("purchase_items")
+}
+
+model SupplierPayment {
+  id         Int      @id @default(autoincrement())
+  supplierId Int      @map("supplier_id")
+  purchaseId Int      @map("purchase_id")
+  userId     Int      @map("user_id")
+  amount     Decimal
+  method     String
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([supplierId, createdAt])
+  @@index([purchaseId, createdAt])
+  @@index([userId, createdAt])
+  @@map("supplier_payments")
+}
+
+model Customer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String?  @unique
+  address   String?
+  balance   Decimal  @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  sales     Sale[]
+
+  @@index([name])
+  @@map("customers")
+}
+
+model Sale {
+  id         Int           @id @default(autoincrement())
+  ticketNo   String        @unique @map("ticket_no")
+  userId     Int           @map("user_id")
+  customerId Int?          @map("customer_id")
+  subtotal   Decimal
+  discount   Decimal       @default(0)
+  taxAmount  Decimal       @default(0) @map("tax_amount")
+  vatRate    Decimal       @default(0) @map("vat_rate")
+  vatIncludedInPrice Boolean @default(true) @map("vat_included_in_price")
+  total      Decimal
+  paid       Decimal
+  dueAmount  Decimal       @default(0) @map("due_amount")
+  status     String        @default("COMPLETED")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items      SaleItem[]
+  payments   SalePayment[]
+  returns    Return[]
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([status, dueAmount])
+  @@map("sales")
+}
+
+model ParkedSale {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  name      String
+  data      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("parked_sales")
+}
+
+model SaleItem {
+  id          Int            @id @default(autoincrement())
+  saleId      Int            @map("sale_id")
+  variantId   Int            @map("variant_id")
+  quantity    Int
+  unitPrice   Decimal        @map("unit_price")
+  unitCost    Decimal        @map("unit_cost")
+  discount    Decimal        @default(0)
+  taxAmount   Decimal        @default(0) @map("tax_amount")
+  lineTotal   Decimal        @map("line_total")
+  returnedQty Int            @default(0) @map("returned_qty")
+  sale        Sale           @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  returns     ReturnItem[]
+
+  @@index([saleId])
+  @@index([variantId])
+  @@map("sale_items")
+}
+
+model SalePayment {
+  id        Int      @id @default(autoincrement())
+  saleId    Int      @map("sale_id")
+  userId    Int?     @map("user_id")
+  amount    Decimal
+  method    String
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([saleId, createdAt])
+  @@index([userId, createdAt])
+  @@map("sale_payments")
+}
+
+model Return {
+  id           Int          @id @default(autoincrement())
+  ticketNo     String       @unique @map("ticket_no")
+  saleId       Int          @map("sale_id")
+  userId       Int          @map("user_id")
+  reason       String
+  refundAmount Decimal      @map("refund_amount")
+  taxAmount    Decimal      @default(0) @map("tax_amount")
+  method       String?
+  createdAt    DateTime     @default(now()) @map("created_at")
+  sale         Sale         @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items        ReturnItem[]
+
+  @@index([saleId, createdAt])
+  @@index([userId, createdAt])
+  @@map("returns")
+}
+
+model ReturnItem {
+  id           Int      @id @default(autoincrement())
+  returnId     Int      @map("return_id")
+  saleItemId   Int      @map("sale_item_id")
+  quantity     Int
+  taxAmount    Decimal  @default(0) @map("tax_amount")
+  refundAmount Decimal  @map("refund_amount")
+  return       Return   @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  saleItem     SaleItem @relation(fields: [saleItemId], references: [id], onDelete: Restrict)
+
+  @@index([returnId])
+  @@index([saleItemId])
+  @@map("return_items")
+}
+
+model CashClosing {
+  id         Int      @id @default(autoincrement())
+  date       String   @unique
+  opening    Decimal
+  expected   Decimal
+  counted    Decimal
+  difference Decimal
+  userId     Int      @map("user_id")
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("cash_closings")
+}
+
+model CashOpening {
+  id        Int      @id @default(autoincrement())
+  date      String   @unique
+  amount    Decimal
+  note      String?
+  userId    Int      @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("cash_openings")
+}
+
+model Attendance {
+  id         Int       @id @default(autoincrement())
+  employeeId Int       @map("employee_id")
+  workDate   String    @map("work_date")
+  checkIn    DateTime? @map("check_in")
+  checkOut   DateTime? @map("check_out")
+  status     String    @default("PRESENT")
+  note       String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, workDate])
+  @@index([workDate, status])
+  @@map("attendance")
+}
+
+model EmployeeAdvance {
+  id           Int                      @id @default(autoincrement())
+  employeeId   Int                      @map("employee_id")
+  createdById  Int                      @map("created_by_id")
+  amount       Decimal
+  repaidAmount Decimal                  @default(0) @map("repaid_amount")
+  method       String
+  note         String?
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  employee     Employee                 @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  createdBy    User                     @relation("EmployeeAdvanceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  deductions   SalaryAdvanceDeduction[]
+
+  @@index([employeeId, createdAt])
+  @@index([createdById, createdAt])
+  @@map("employee_advances")
+}
+
+model SalaryPayment {
+  id                Int                      @id @default(autoincrement())
+  employeeId        Int                      @map("employee_id")
+  createdById       Int                      @map("created_by_id")
+  periodMonth       String                   @map("period_month")
+  base              Decimal
+  commission        Decimal
+  bonus             Decimal                  @default(0)
+  deductions        Decimal                  @default(0)
+  advancesDeducted  Decimal                  @default(0) @map("advances_deducted")
+  net               Decimal
+  method            String
+  paidAt            DateTime                 @default(now()) @map("paid_at")
+  employee          Employee                 @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  createdBy         User                     @relation("SalaryPaymentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  advanceDeductions SalaryAdvanceDeduction[]
+
+  @@unique([employeeId, periodMonth])
+  @@index([periodMonth, paidAt])
+  @@index([createdById, paidAt])
+  @@map("salary_payments")
+}
+
+model SalaryAdvanceDeduction {
+  id              Int             @id @default(autoincrement())
+  salaryPaymentId Int             @map("salary_payment_id")
+  advanceId       Int             @map("advance_id")
+  amount          Decimal
+  salaryPayment   SalaryPayment   @relation(fields: [salaryPaymentId], references: [id], onDelete: Restrict)
+  advance         EmployeeAdvance @relation(fields: [advanceId], references: [id], onDelete: Restrict)
+
+  @@unique([salaryPaymentId, advanceId])
+  @@index([advanceId])
+  @@map("salary_advance_deductions")
+}
+
+model StockMovement {
+  id            Int            @id @default(autoincrement())
+  variantId     Int            @map("variant_id")
+  userId        Int            @map("user_id")
+  type          String
+  quantity      Int
+  beforeQty     Int            @map("before_qty")
+  afterQty      Int            @map("after_qty")
+  referenceType String?        @map("reference_type")
+  referenceId   Int?           @map("reference_id")
+  note          String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([variantId, createdAt])
+  @@index([referenceType, referenceId])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  date        String
+  category    String
+  amount      Decimal
+  method      String
+  description String?
+  createdById Int      @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([date, category])
+  @@index([createdById, createdAt])
+  @@map("expenses")
+}
+
+model InventorySession {
+  id          Int             @id @default(autoincrement())
+  status      String          @default("OPEN")
+  note        String?
+  createdById Int             @map("created_by_id")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  appliedAt   DateTime?       @map("applied_at")
+  createdBy   User            @relation("InventorySessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  lines       InventoryLine[]
+
+  @@index([status, createdAt])
+  @@index([createdById, createdAt])
+  @@map("inventory_sessions")
+}
+
+model InventoryLine {
+  id             Int              @id @default(autoincrement())
+  sessionId      Int              @map("session_id")
+  variantId      Int              @map("variant_id")
+  expectedQty    Int              @map("expected_qty")
+  countedQty     Int?             @map("counted_qty")
+  lastMovementId Int?             @map("last_movement_id")
+  countedAt      DateTime?        @map("counted_at")
+  session        InventorySession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  variant        ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, variantId])
+  @@index([sessionId, countedQty])
+  @@index([variantId])
+  @@map("inventory_lines")
+}
